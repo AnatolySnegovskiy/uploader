@@ -1,0 +1,37 @@
+name: Code quality
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: PSR-12 and PHPStan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP and Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: fileinfo, simplexml, xmlwriter
+          tools: composer:v2
+          coverage: none
+      - name: Validate package metadata
+        run: composer validate --strict
+      - name: Install dependencies and tools
+        run: composer install --no-interaction --prefer-dist
+      - name: Check PSR-12 style
+        run: composer lint
+      - name: Run PHPStan
+        run: composer analyse
+      - name: Summarize successful checks
+        run: |
+          {
+            echo '### Code quality'
+            echo '- PSR-12 style passed for source and tests.'
+            echo '- PHPStan passed for source (level 5).'
+          } >> "$GITHUB_STEP_SUMMARY"

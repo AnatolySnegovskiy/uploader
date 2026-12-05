@@ -160,7 +160,10 @@ class Upload
     {
         if (@copy($file->getTempPath(), $file->getFilePath()) === false) {
             if (@move_uploaded_file($file->getTempPath(), $file->getFilePath()) === false) {
-                throw new Exception(Code::FILE_COPYING, 'A problem was encountered while attempting to move the uploaded file to the final destination');
+                throw new Exception(
+                    Code::FILE_COPYING,
+                    'A problem was encountered while attempting to move the uploaded file to the final destination',
+                );
             }
         }
     }
@@ -212,8 +215,10 @@ class Upload
             if ($size !== false && ($stream = tmpfile()) !== false) {
                 $data = @file_get_contents($link);
                 if (is_string($data) && $data !== '' && @fwrite($stream, $data) === strlen($data)) {
-                    $this->temp[] = $stream;
-                    $path = stream_get_meta_data($stream)['uri'];
+                    // Keep the temporary file alive until the uploader is released.
+                    $index = count($this->temp);
+                    $this->temp[$index] = $stream;
+                    $path = stream_get_meta_data($this->temp[$index])['uri'];
                     $error = UPLOAD_ERR_OK;
                 } else {
                     fclose($stream);
@@ -243,7 +248,7 @@ class Upload
          * @var string $postKey
          * @var array<string, string|array<string>> $item
          */
-        foreach ($_FILES ?? [] as $postKey => $item) {
+        foreach ($GLOBALS['_FILES'] ?? [] as $postKey => $item) {
             if (!is_array($item['name'])) {
                 $result[$postKey] = $item;
                 continue;

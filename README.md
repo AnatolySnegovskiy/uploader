@@ -1,107 +1,131 @@
 # Uploader
 
-An Object-Oriented library to upload files
+[![PHP compatibility](https://github.com/AnatolySnegovskiy/uploader/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/AnatolySnegovskiy/uploader/actions/workflows/ci.yml)
+[![Code quality](https://github.com/AnatolySnegovskiy/uploader/actions/workflows/quality.yml/badge.svg?branch=master)](https://github.com/AnatolySnegovskiy/uploader/actions/workflows/quality.yml)
+[![Packagist version](https://img.shields.io/packagist/v/carriongrow/uploader)](https://packagist.org/packages/carriongrow/uploader)
+[![PHP 8.1+](https://img.shields.io/badge/PHP-8.1%2B-777BB4?logo=php&logoColor=white)](composer.json)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE.md)
 
-Requires PHP 8.1 or later in the PHP 8 series and the Fileinfo extension.
-Use a [currently supported PHP release](https://www.php.net/supported-versions.php) for production.
+A framework-independent PHP library for receiving files from multipart forms and,
+when explicitly needed, importing files from URLs. Configure each form field
+independently, inspect image or video metadata, and choose how to handle failures.
 
 ## Installation
-```bash
+
+Install the published package with [Composer](https://getcomposer.org/):
+
+```sh
 composer require carriongrow/uploader
 ```
 
-## Basic Usage
+The default branch requires PHP 8.1–8.x and the Fileinfo extension and is tested
+on PHP 8.1 through 8.6. Use a
+[currently supported PHP release](https://www.php.net/supported-versions.php)
+in production. The stable badge reflects the latest tagged release, not
+unreleased changes. To try fixes from the default branch before a tag is
+published, explicitly opt into the development version:
+
+```sh
+composer require carriongrow/uploader:dev-master
+```
+
+## Quick start
+
+Send a multipart form with a file field named `photo` (for example,
+`<input type="file" name="photo">`). The destination should be outside the
+public web root.
 
 ```php
+<?php
+
+use CarrionGrow\Uploader\Upload;
+
+require __DIR__ . '/vendor/autoload.php';
+
+$upload = new Upload();
+$upload->getConfigs()
+    ->new('photo')->image()
+    ->setUploadPath(dirname(__DIR__) . '/private-uploads')
+    ->setAllowedTypes('jpg|png')
+    ->setMaxSize(2048) // KiB
+    ->save();
+
+$photos = $upload->uploadFiles()->getImages();
+$photo = $photos['photo'];
+printf(
+    "Saved %s (%d × %d)\n",
+    $photo->getName(),
+    $photo->getWidth(),
+    $photo->getHeight(),
+);
+```
+
+Use `other()` for general files. For video, configure the existing
+`VideoConfig` directly:
+
+```php
+<?php
+
 use CarrionGrow\Uploader\Entity\Configs\VideoConfig;
 use CarrionGrow\Uploader\Upload;
 
-
-//<input type = "file" name = "test">
-//<input type = "text" name = "test_text">
-//<input type = "text" name = "video_test">
-        
-        $upload = new Upload();
-        $newVideoConfig = new VideoConfig();
-        $newVideoConfig->setMaxBitrate(100000);
-        
-        ## Default set config in collection ##
-        $upload->getConfigs()->set('video_test', $newVideoConfig);
-        
-        ## BUILDER ##
-        $upload->getConfigs() 
-            ->new('test')->image() //new it's, set - input name field
-            ->setUploadPath(__DIR__ . '/download') // path saved files, default: /yourProject/uploaded
-            ->setFileName('newName') // the new name, if omitted, will be saved with the original name
-            ->setMaxSize(1000) // max 1000 KiB
-            ->setOverwrite(true)// Overwrite file
-            ->save()
-
-            ->new('test_text')->other()
-            ->setAllowedTypes('doc|txt')
-            ->save();
-
- 
-        $result = $upload->uploadAll();
-        $testText = $result->get('test_text');
-        $textPath = $testText->getFilePath();
-
-        foreach ($result->getImages() as $image) {
-            $a[] =
-                [
-                    $image->getName(),
-                    $image->getRawName(),
-                    $image->getWidth(),
-                    $image->getHeight(),
-                    $image->getSize()
-                ];
-            $image->toArray();
-        }
-```
-Use `uploadFiles()` if the endpoint accepts only multipart file uploads.
-`uploadAll()` also tries to fetch URL fields from `$_POST` and `$_GET`; use
-`uploadPost()` or `uploadGet()` to select one source. Only pass trusted URLs
-(or enforce your own hostname, network and redirect restrictions before using
-these URL modes). Non-URL form fields are ignored.
-
-### Custom Config Class
-
-```php
-use CarrionGrow\Uploader\Entity\Configs\Config;
-use CarrionGrow\Uploader\Entity\Files\File;
-use CarrionGrow\Uploader\Upload;
-
-class HandlerCustom extends File
-{
-    public function behave(array $file): void
-    {
-        parent::behave($file);
-        // Add validation or populate custom metadata.
-    }
-}
-
-class ConfigCustom extends Config
-{
-    public function __construct()
-    {
-        parent::__construct();
-        $this->handler = new HandlerCustom($this);
-    }
-}
+require __DIR__ . '/vendor/autoload.php';
 
 $upload = new Upload();
-$config = (new ConfigCustom())->setUploadPath(__DIR__ . '/download');
-$upload->getConfigs()->set('custom_config', $config);
+$video = (new VideoConfig())
+    ->setUploadPath(dirname(__DIR__) . '/private-uploads')
+    ->setAllowedTypes('mp4')
+    ->setEncryptName(true)
+    ->setMaxDuration(30)
+    ->setSkipError(true);
+
+$upload->getConfigs()->set('clip', $video);
 $result = $upload->uploadFiles();
+
+foreach ($result->getVideos() as $uploadedVideo) {
+    printf("Saved %s (%.1f s)\n", $uploadedVideo->getName(), $uploadedVideo->getDuration());
+}
+
+foreach ($result->getErrors() as $field => $error) {
+    printf("%s: %s\n", $field, $error->getMessage());
+}
 ```
 
-## Tests
+| Method | Input |
+| --- | --- |
+| `uploadFiles()` | Multipart files in `$_FILES` |
+| `uploadPost()` | URL fields in `$_POST` |
+| `uploadGet()` | URL fields in `$_GET` |
+| `uploadAll()` | Files and URL fields from all three inputs |
 
-```bash
+On failure, the library throws an upload exception unless the corresponding
+configuration enables `setSkipError(true)`, in which case the failure is
+available in `getErrors()`. With no uploads at all, it throws
+`FilesException` with `Code::NOT_FILE`.
+
+Only enable the URL methods for trusted URLs or after applying your own
+hostname, network, and redirect restrictions. For ordinary uploads, use
+`uploadFiles()` and set an explicit type allowlist and file-size limit.
+
+## Development
+
+```sh
 composer install
-composer test
+composer check
 ```
 
-The test suite uses bundled local image and generated video fixtures. URL
-upload tests use a temporary server bound to loopback, not third-party download
-links.
+| Command | Check |
+| --- | --- |
+| `composer test` | Integration tests and regression checks |
+| `composer lint` | PSR-12 style via PHP_CodeSniffer |
+| `composer lint:fix` | Apply available PHP_CodeSniffer fixes |
+| `composer analyse` | PHPStan (level 5) across `src/` |
+| `composer check` | Run lint, analysis, and tests |
+
+Integration tests exercise real multipart requests and URL
+imports on a temporary loopback server, and check image and video metadata
+against bundled fixtures. They do not call any third-party servers.
+
+## License
+
+Released under the [MIT license](LICENSE.md).

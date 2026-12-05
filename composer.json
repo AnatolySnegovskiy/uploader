@@ -1,6 +1,6 @@
 {
   "name": "carriongrow/uploader",
-  "description": "Package of uploads",
+  "description": "Object-oriented PHP library for file, image, and video uploads",
   "type": "library",
   "license": "MIT",
   "authors": [
@@ -25,6 +25,37 @@
     ]
   },
   "scripts": {
-    "test": "@php -d error_reporting=-1 test/TestUpload.php"
+    "test": "@php -d error_reporting=-1 test/TestUpload.php",
+    "lint": "@php vendor/bin/phpcs",
+    "lint:fix": "@php vendor/bin/phpcbf",
+    "analyse": "@php vendor/bin/phpstan analyse --memory-limit=512M --no-progress",
+    "check": [
+      "@lint",
+      "@analyse",
+      "@test"
+    ]
+  },
+  "homepage": "https://github.com/AnatolySnegovskiy/uploader",
+  "keywords": [
+    "upload",
+    "multipart",
+    "file",
+    "image",
+    "video"
+  ],
+  "support": {
+    "issues": "https://github.com/AnatolySnegovskiy/uploader/issues",
+    "source": "https://github.com/AnatolySnegovskiy/uploader"
+  },
+  "require-dev": {
+    "phpstan/phpstan": "^2.1",
+    "squizlabs/php_codesniffer": "^4.0"
+  },
+  "scripts-descriptions": {
+    "test": "Run the uploader integration and regression tests",
+    "lint": "Check source and tests for PSR-12 style",
+    "lint:fix": "Apply automatic PSR-12 fixes",
+    "analyse": "Run PHPStan on the source code",
+    "check": "Run lint, static analysis, and tests"
   }
 }
