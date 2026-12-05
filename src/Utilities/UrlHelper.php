@@ -12,7 +12,7 @@ class UrlHelper
 
     public static function toUrl(string $url): string
     {
-        $tempUrl = $url;
+        $original = $url;
         $url = trim(strip_tags($url));
 
         if (empty($url)) {
@@ -20,13 +20,18 @@ class UrlHelper
         }
 
         if (!self::isContainsDomain($url)) {
-            return $tempUrl;
+            return $original;
+        }
+
+        $host = self::getHost($url);
+        if ($host === '') {
+            return $original;
         }
 
         try {
-            return self::transformHost($url, $tempUrl, self::toPunycode(...), self::encodeUrl(...));
+            return self::encodeUrl(str_replace($host, self::toPunycode($host), $url));
         } catch (Exception) {
-            return $tempUrl;
+            return $original;
         }
     }
 
@@ -45,8 +50,13 @@ class UrlHelper
      */
     public static function punycodeDecode(string $url): string
     {
+        $host = self::getHost($url);
+        if ($host === '') {
+            return $url;
+        }
+
         try {
-            $decoded = self::transformHost($url, $url, Punycode::decode(...), self::urlDecode(...));
+            $decoded = self::urlDecode(str_replace($host, Punycode::decode($host), $url));
         } catch (Exception) {
             $decoded = self::urlDecode($url);
         }
@@ -57,20 +67,6 @@ class UrlHelper
     public static function isContainsDomain(string $string): bool
     {
         return !empty(preg_match(self::PATTERN_CHECK_DOMAIN, $string));
-    }
-
-    /**
-     * @param callable(string): string $convert
-     * @param callable(string): string $format
-     */
-    private static function transformHost(string $url, string $fallback, callable $convert, callable $format): string
-    {
-        $host = self::getHost($url);
-        if ($host === '') {
-            return $fallback;
-        }
-
-        return $format(str_replace($host, $convert($host), $url));
     }
 
     private static function getHost(string $url): string
