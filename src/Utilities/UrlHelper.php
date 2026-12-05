@@ -12,7 +12,7 @@ class UrlHelper
 
     public static function toUrl(string $url): string
     {
-        $tempUrl = $url;
+        $original = $url;
         $url = trim(strip_tags($url));
 
         if (empty($url)) {
@@ -20,23 +20,19 @@ class UrlHelper
         }
 
         if (!self::isContainsDomain($url)) {
-            return $tempUrl;
+            return $original;
         }
 
         $host = self::getHost($url);
-
-        try {
-            $url =
-                str_replace(
-                    ['%21', '%2A', '%27', '%28', '%29', '%3B', '%3A', '%40', '%26', '%3D', '%2B', '%24', '%2C', '%2F', '%3F', '%25', '%23', '%5B', '%5D', '%7B', '%7D'],
-                    ['!', '*', "'", "(", ")", ";", ":", "@", "&", "=", "+", "$", ",", "/", "?", "%", "#", "[", "]", "{", "}"],
-                    rawurlencode(str_replace($host, self::toPunycode($host), $url))
-                );
-        } catch (Exception) {
-            return $tempUrl;
+        if ($host === '') {
+            return $original;
         }
 
-        return $url;
+        try {
+            return self::encodeUrl(str_replace($host, self::toPunycode($host), $url));
+        } catch (Exception) {
+            return $original;
+        }
     }
 
     public static function toPunycode(string $url): string
@@ -54,20 +50,18 @@ class UrlHelper
      */
     public static function punycodeDecode(string $url): string
     {
-        $original = $url;
         $host = self::getHost($url);
-
-        try {
-            $url = self::urlDecode(str_replace($host, Punycode::decode($host), $url));
-        } catch (Exception) {
-            $url = self::urlDecode($url);
-        }
-
-        if (!self::isContainsDomain($url)) {
-            return $original;
-        } else {
+        if ($host === '') {
             return $url;
         }
+
+        try {
+            $decoded = self::urlDecode(str_replace($host, Punycode::decode($host), $url));
+        } catch (Exception) {
+            $decoded = self::urlDecode($url);
+        }
+
+        return self::isContainsDomain($decoded) ? $decoded : $url;
     }
 
     public static function isContainsDomain(string $string): bool
@@ -77,12 +71,18 @@ class UrlHelper
 
     private static function getHost(string $url): string
     {
-        if (!preg_match('/\/\//', $url)) {
-            $host = parse_url(('//' . $url), PHP_URL_HOST);
-        } else {
-            $host = parse_url($url, PHP_URL_HOST);
-        }
+        return (string) parse_url(str_contains($url, '//') ? $url : '//' . $url, PHP_URL_HOST);
+    }
 
-        return $host;
+    private static function encodeUrl(string $url): string
+    {
+        return str_replace(
+            [
+                '%21', '%2A', '%27', '%28', '%29', '%3B', '%3A', '%40', '%26', '%3D', '%2B', '%24', '%2C', '%2F',
+                '%3F', '%25', '%23', '%5B', '%5D', '%7B', '%7D',
+            ],
+            ['!', '*', "'", '(', ')', ';', ':', '@', '&', '=', '+', '$', ',', '/', '?', '%', '#', '[', ']', '{', '}'],
+            rawurlencode($url)
+        );
     }
 }

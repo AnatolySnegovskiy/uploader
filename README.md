@@ -2,16 +2,21 @@
 
 An Object-Oriented library to upload files
 
-composer require carriongrow/uploader
+Requires PHP 8.1 or later in the PHP 8 series and the Fileinfo extension.
+Use a [currently supported PHP release](https://www.php.net/supported-versions.php) for production.
 
 ## Installation
 ```bash
-$ composer require carriongrow/uploader
+composer require carriongrow/uploader
 ```
 
 ## Basic Usage
 
-```php 
+```php
+use CarrionGrow\Uploader\Entity\Configs\VideoConfig;
+use CarrionGrow\Uploader\Upload;
+
+
 //<input type = "file" name = "test">
 //<input type = "text" name = "test_text">
 //<input type = "text" name = "video_test">
@@ -28,7 +33,7 @@ $ composer require carriongrow/uploader
             ->new('test')->image() //new it's, set - input name field
             ->setUploadPath(__DIR__ . '/download') // path saved files, default: /yourProject/uploaded
             ->setFileName('newName') // the new name, if omitted, will be saved with the original name
-            ->setMaxSize(1000) // max 10MB
+            ->setMaxSize(1000) // max 1000 KiB
             ->setOverwrite(true)// Overwrite file
             ->save()
 
@@ -53,56 +58,50 @@ $ composer require carriongrow/uploader
             $image->toArray();
         }
 ```
+Use `uploadFiles()` if the endpoint accepts only multipart file uploads.
+`uploadAll()` also tries to fetch URL fields from `$_POST` and `$_GET`; use
+`uploadPost()` or `uploadGet()` to select one source. Only pass trusted URLs
+(or enforce your own hostname, network and redirect restrictions before using
+these URL modes). Non-URL form fields are ignored.
+
 ### Custom Config Class
+
 ```php
+use CarrionGrow\Uploader\Entity\Configs\Config;
+use CarrionGrow\Uploader\Entity\Files\File;
+use CarrionGrow\Uploader\Upload;
 
-## The handler of the uploaded file ##
-class HandlerCustom implements UploadHandlerInterface
+class HandlerCustom extends File
 {
-    /** @var string */
-    protected $tempPath;
-    /** @var Config */
-    protected $config;
-
-    public function __construct(Config $config)
+    public function behave(array $file): void
     {
-        $this->config = $config;
-    }
-
-    /**
-     * @throws Exception
-     */
-    public function behave(array $file)
-    {
-        $file['tmp_name'];
-        $file['size'];
-        $file['name'];
-        $file['mimes'];
-        // your object checks and fillings
+        parent::behave($file);
+        // Add validation or populate custom metadata.
     }
 }
 
-## CONFIG CLASS ##
 class ConfigCustom extends Config
 {
-    /** @var string */
-    private $string = '';
-    /** @var string */
-    private $string2 = '';
-
-    /** @var UploadHandlerInterface */
-    protected $handler;
-    
     public function __construct()
     {
+        parent::__construct();
         $this->handler = new HandlerCustom($this);
     }
 }
 
-## USE ##
 $upload = new Upload();
-$customConfig = new ConfigCustom();
-$upload->getConfigs()->set('custom_config', $customConfig);
-$upload->uploadAll();
-
+$config = (new ConfigCustom())->setUploadPath(__DIR__ . '/download');
+$upload->getConfigs()->set('custom_config', $config);
+$result = $upload->uploadFiles();
 ```
+
+## Tests
+
+```bash
+composer install
+composer test
+```
+
+The test suite uses bundled local image and generated video fixtures. URL
+upload tests use a temporary server bound to loopback, not third-party download
+links.
