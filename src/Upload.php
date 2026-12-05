@@ -189,46 +189,44 @@ class Upload
     {
         $result = [];
 
-        /**
-         * @var string $key
-         * @var string $link
-         */
         foreach ($linkList as $key => $link) {
-            $name = urldecode(basename($link));
-            $link = UrlHelper::toUrl($link);
+            // Form fields may be ordinary strings or PHP arrays, not URLs.
+            if (!is_string($link)) {
+                continue;
+            }
 
+            $link = UrlHelper::toUrl($link);
             if (!filter_var($link, FILTER_VALIDATE_URL)) {
                 continue;
             }
 
-            $codeError = 0;
-            $path = '';
+            $urlPath = parse_url($link, PHP_URL_PATH);
+            $name = is_string($urlPath) ? rawurldecode(basename($urlPath)) : '';
             $headers = $this->getHeaders($link);
+            $size = filter_var($headers['content-length'] ?? null, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1],
+            ]);
+            $error = UPLOAD_ERR_NO_FILE;
+            $path = '';
 
-            if (empty($headers['content-length'])) {
-                $codeError = 4;
-            }
-
-            if (empty($codeError)) {
-                $this->temp[$name] = tmpfile();
-                $path = stream_get_meta_data($this->temp[$name])['uri'];
+            if ($size !== false && ($stream = tmpfile()) !== false) {
                 $data = @file_get_contents($link);
-
-                if ($data !== '' && $data !== false) {
-                    fwrite($this->temp[$name], $data);
+                if (is_string($data) && $data !== '' && @fwrite($stream, $data) === strlen($data)) {
+                    $this->temp[] = $stream;
+                    $path = stream_get_meta_data($stream)['uri'];
+                    $error = UPLOAD_ERR_OK;
                 } else {
-                    $codeError = 4;
+                    fclose($stream);
                 }
             }
 
-            $result[$key] =
-                [
-                    'name' => $name,
-                    'type' => $headers['content-type'] ?? '',
-                    'tmp_name' => $path,
-                    'error' => $codeError,
-                    'size' => $headers['content-length'] ?? '',
-                ];
+            $result[$key] = [
+                'name' => $name,
+                'type' => $headers['content-type'] ?? '',
+                'tmp_name' => $path,
+                'error' => $error,
+                'size' => $size === false ? 0 : $size,
+            ];
         }
 
         return $result;
@@ -275,11 +273,11 @@ class Upload
     {
         $uploadPath = $config->getUploadPath();
 
-        if (is_dir($uploadPath) === false) {
-            mkdir($uploadPath, 0777, true);
+        if ($uploadPath === '') {
+            throw new Exception(Code::REMOTE_URI);
         }
 
-        if ($uploadPath === '') {
+        if (!is_dir($uploadPath) && !@mkdir($uploadPath, 0777, true) && !is_dir($uploadPath)) {
             throw new Exception(Code::REMOTE_URI);
         }
 
@@ -346,14 +344,16 @@ class Upload
     {
         $headers = [];
 
-        $sourceHeader = get_headers($link, true);
+        $sourceHeader = @get_headers($link, true);
 
         if ($sourceHeader === false) {
             return $headers;
         }
 
         foreach ($sourceHeader as $key => $item) {
-            $headers[strtolower($key)] = is_array($item) ? end($item) : $item;
+            if (is_string($key)) {
+                $headers[strtolower($key)] = is_array($item) ? end($item) : $item;
+            }
         }
 
         return $headers;

@@ -230,7 +230,6 @@ class Mimes
 
             if ($fileInfo !== false) {
                 $mime = @finfo_file($fileInfo, $file['tmp_name']);
-                finfo_close($fileInfo);
 
                 if (is_string($mime) && preg_match($regexp, $mime, $matches)) {
                     return $matches[1];
@@ -238,10 +237,8 @@ class Mimes
             }
         }
 
-        if (DIRECTORY_SEPARATOR !== '\\') {
-            $cmd = function_exists('escapeshellarg')
-                ? 'file --brief --mime ' . escapeshellarg($file['tmp_name']) . ' 2>&1'
-                : 'file --brief --mime ' . $file['tmp_name'] . ' 2>&1';
+        if (DIRECTORY_SEPARATOR !== '\\' && function_exists('escapeshellarg')) {
+            $cmd = 'file --brief --mime ' . escapeshellarg($file['tmp_name']) . ' 2>&1';
 
             if (function_exists('exec')) {
                 $mime = @exec($cmd, $mime, $return_status);
@@ -281,7 +278,7 @@ class Mimes
         if (function_exists('mime_content_type')) {
             $fileType = @mime_content_type($file['tmp_name']);
 
-            if (strlen($fileType) > 0) {
+            if (is_string($fileType) && $fileType !== '') {
                 return $fileType;
             }
         }

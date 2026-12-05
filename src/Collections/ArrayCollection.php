@@ -315,7 +315,7 @@ abstract class ArrayCollection implements CollectionInterface
     /**
      * @psalm-api
      */
-    public function slice(int $offset, int $length = null): array
+    public function slice(int $offset, ?int $length = null): array
     {
         return array_slice($this->elements, $offset, $length, true);
     }

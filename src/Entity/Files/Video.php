@@ -87,15 +87,15 @@ class Video extends File
         $config = $this->getConfig();
         /** @var array<string, mixed> $meta */
         $meta = (new GetID3())->analyze($this->getTempPath());
-        $this->duration = $meta['playtime_seconds'] ?? 0;
-        $this->bitrate = ($meta['bitrate'] ?? 0) / 1000;
+        $this->duration = (int) ($meta['playtime_seconds'] ?? 0);
+        $this->bitrate = (int) (($meta['bitrate'] ?? 0) / 1000);
         $this->videoCodec = $meta['video']['fourcc_lookup'] ?? '';
         $this->audioCodec = $meta['audio']['codec'] ?? '';
         $this->width = (int)($meta['video']['resolution_x'] ?? 0);
         $this->height = (int)($meta['video']['resolution_y'] ?? 0);
 
         if ($config->getMaxDuration() > 0 && $this->duration > $config->getMaxDuration()) {
-            throw VideoException::durationLarge($config->getMaxWidth());
+            throw VideoException::durationLarge($config->getMaxDuration());
         }
 
         if ($config->getMinDuration() > 0 && $this->duration < $config->getMinDuration()) {

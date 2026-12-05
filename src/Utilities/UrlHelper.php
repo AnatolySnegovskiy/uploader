@@ -24,6 +24,9 @@ class UrlHelper
         }
 
         $host = self::getHost($url);
+        if ($host === null) {
+            return $tempUrl;
+        }
 
         try {
             $url =
@@ -56,6 +59,9 @@ class UrlHelper
     {
         $original = $url;
         $host = self::getHost($url);
+        if ($host === null) {
+            return $original;
+        }
 
         try {
             $url = self::urlDecode(str_replace($host, Punycode::decode($host), $url));
@@ -75,7 +81,7 @@ class UrlHelper
         return !empty(preg_match(self::PATTERN_CHECK_DOMAIN, $string));
     }
 
-    private static function getHost(string $url): string
+    private static function getHost(string $url): ?string
     {
         if (!preg_match('/\/\//', $url)) {
             $host = parse_url(('//' . $url), PHP_URL_HOST);
@@ -83,6 +89,6 @@ class UrlHelper
             $host = parse_url($url, PHP_URL_HOST);
         }
 
-        return $host;
+        return is_string($host) && $host !== '' ? $host : null;
     }
 }
