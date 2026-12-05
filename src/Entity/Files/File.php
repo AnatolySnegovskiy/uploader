@@ -215,7 +215,6 @@ class File extends Entity implements UploadHandlerInterface
         if ($this->config->getMaxSize() !== 0 && $this->config->getMaxSize() < $this->size) {
             throw new Exception(Code::FILE_SIZE);
         }
-
     }
 
     private function prepFilename(string $filename): string

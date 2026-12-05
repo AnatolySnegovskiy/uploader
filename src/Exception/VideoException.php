@@ -6,22 +6,34 @@ class VideoException
 {
     public static function widthLarger(int $width): Exception
     {
-        return self::exceptionResolution(sprintf('The video width value is larger than the permitted size: %d px', $width));
+        return self::exceptionResolution(sprintf(
+            'The video width value is larger than the permitted size: %d px',
+            $width,
+        ));
     }
 
     public static function heightLarger(int $height): Exception
     {
-        return self::exceptionResolution(sprintf('The video height value is larger than the permitted size: %d px', $height));
+        return self::exceptionResolution(sprintf(
+            'The video height value is larger than the permitted size: %d px',
+            $height,
+        ));
     }
 
     public static function widthLess(int $width): Exception
     {
-        return self::exceptionResolution(sprintf('The video width value is less than the permitted size: %d px', $width));
+        return self::exceptionResolution(sprintf(
+            'The video width value is less than the permitted size: %d px',
+            $width,
+        ));
     }
 
     public static function heightLess(int $height): Exception
     {
-        return self::exceptionResolution(sprintf('The video height value is less than the permitted size: %d px', $height));
+        return self::exceptionResolution(sprintf(
+            'The video height value is less than the permitted size: %d px',
+            $height,
+        ));
     }
 
     public static function durationLarge(float $duration): Exception
