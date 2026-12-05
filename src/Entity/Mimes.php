@@ -237,11 +237,13 @@ class Mimes
             }
         }
 
+        // PHP 8 can remove escapeshellarg() from the function table via disable_functions.
         if (DIRECTORY_SEPARATOR !== '\\' && function_exists('escapeshellarg')) {
             $cmd = 'file --brief --mime ' . escapeshellarg($file['tmp_name']) . ' 2>&1';
 
             if (function_exists('exec')) {
-                $mime = @exec($cmd, $mime, $return_status);
+                $output = [];
+                $mime = @exec($cmd, $output, $return_status);
 
                 if ($return_status === 0 && is_string($mime) && preg_match($regexp, $mime, $matches)) {
                     return $matches[1];
@@ -276,9 +278,9 @@ class Mimes
         }
 
         if (function_exists('mime_content_type')) {
-            $fileType = @mime_content_type($file['tmp_name']);
+            $fileType = (string) @mime_content_type($file['tmp_name']);
 
-            if (is_string($fileType) && $fileType !== '') {
+            if (strlen($fileType) > 0) {
                 return $fileType;
             }
         }

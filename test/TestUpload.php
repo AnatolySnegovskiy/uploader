@@ -6,6 +6,7 @@ use CarrionGrow\Uploader\Entity\Configs\Config;
 use CarrionGrow\Uploader\Entity\Configs\VideoConfig;
 use CarrionGrow\Uploader\Entity\Files\Image;
 use CarrionGrow\Uploader\Entity\Files\Video;
+use CarrionGrow\Uploader\Entity\Mimes;
 use CarrionGrow\Uploader\Exception\Code;
 use CarrionGrow\Uploader\Exception\Exception as UploadException;
 use CarrionGrow\Uploader\Exception\FilesException;
@@ -198,6 +199,22 @@ try {
     $invalidConfig->getConfigs()->set('photo', (new Config())->setUploadPath(''));
     $_FILES = ['photo' => uploadData($imageFixture, 'source.jpg')];
     expectUploadException(UploadException::class, Code::REMOTE_URI, $invalidConfig->uploadFiles(...));
+
+    $pathConfig = new Config();
+    same('', $pathConfig->setUploadPath('')->getUploadPath());
+    same('/', $pathConfig->setUploadPath('/')->getUploadPath());
+    same('uploads/', $pathConfig->setUploadPath('uploads///')->getUploadPath());
+
+    same('application/octet-stream', Mimes::getFileType([
+        'tmp_name' => $destination . '/missing-file',
+        'type' => 'application/octet-stream',
+    ]));
+
+    $malformed = 'https://example.org:99999/a%20b.jpg';
+    same('  ' . $malformed . '  ', UrlHelper::toUrl('  ' . $malformed . '  '));
+    same($malformed, UrlHelper::punycodeDecode($malformed));
+    same('https://пример.рф/a b', UrlHelper::punycodeDecode('https://xn--e1afmkfd.xn--p1ai/a%20b'));
+    same('https://xn--e1afmkfd.xn--p1ai/a%20b', UrlHelper::toUrl('https://пример.рф/a b'));
 
     same('some text', UrlHelper::toUrl('some text'));
     same('/relative%20path', UrlHelper::punycodeDecode('/relative%20path'));

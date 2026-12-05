@@ -51,7 +51,12 @@ class Config extends Entity
      */
     public function setUploadPath(string $uploadPath): self
     {
-        $this->uploadPath = $uploadPath === '' ? '' : rtrim($uploadPath, '/') . '/';
+        if ($uploadPath !== '') {
+            $uploadPath = rtrim($uploadPath, '/') . '/';
+        }
+
+        $this->uploadPath = $uploadPath;
+
         return $this;
     }
 

@@ -342,20 +342,15 @@ class Upload
      */
     private function getHeaders(string $link): array
     {
-        $headers = [];
-
-        $sourceHeader = @get_headers($link, true);
-
-        if ($sourceHeader === false) {
-            return $headers;
+        $headers = @get_headers($link, true);
+        if ($headers === false) {
+            return [];
         }
 
-        foreach ($sourceHeader as $key => $item) {
-            if (is_string($key)) {
-                $headers[strtolower($key)] = is_array($item) ? end($item) : $item;
-            }
-        }
-
-        return $headers;
+        // HTTP status lines have integer keys even in associative mode.
+        return array_map(
+            static fn (string|array $value): string|false => is_array($value) ? end($value) : $value,
+            array_change_key_case($headers, CASE_LOWER)
+        );
     }
 }
